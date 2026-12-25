@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Screenshot ask (Split)",
+    "description": "Adds a split screenshot button to the right of the composer's workspace mode control. Capture the current DSH window, or hide DSH first and capture the desktop; adjust the selection, annotate with rectangles, ellipses, freehand strokes, red/yellow/blue colors and three line widths, then add the PNG to the current draft through DSH's native attachment pipeline. Windows only."
+  }
+}
