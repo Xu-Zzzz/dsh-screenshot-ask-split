@@ -3,6 +3,8 @@
 > 版本 **2.0.1**：split 截图按钮 + 两种截图路径 + 八把手框选 + 矩形 / 椭圆 / 自由画笔标注 + 原生草稿附件。Windows only，无构建步骤。2.0.1 修复宿主 `connection` 时序缺陷，补齐诊断日志、可读错误和中文/空格绝对路径启动。
 >
 > 发布快照：[v2.0.1 稳定版](../releases/dsh-screenshot-ask-split-v2.0.1.zip)（当前目录内容）；历史版本 [v2.0.0 标注版](../releases/dsh-screenshot-ask-split-v2.0.0.zip)、[v1.0.0 最小可用版](../releases/dsh-screenshot-ask-split-v1.0.0.zip)。
+>
+> 发布说明：[RELEASE-v2.0.1.md](RELEASE-v2.0.1.md)。
 
 在 DeepSeek Harness 输入框工具行中，「工作区内修改」右侧新增一个一体两半的截图按钮：
 
@@ -26,17 +28,43 @@
 | 项目 | 要求 |
 |---|---|
 | 操作系统 | **仅 Windows 10 / 11**。macOS、Linux 不支持；在 macOS 上按钮会显示「仅支持 Windows」并处于禁用态，宿主接口也返回 `UNSUPPORTED_PLATFORM`，不会静默失败。 |
-| DSH | `0.3.0-rc.5`（`engines.dsh: ^0.3.0-rc.5`），按实际运行的官方插槽与 Connection / attachment API 适配。 |
+| DSH | 需要 DSH 0.3.0-rc.5 及以上；在 0.3.0-rc.5 上验证（`engines.dsh: ^0.3.0-rc.5`），按实际运行的官方插槽与 Connection / attachment API 适配。 |
 | 截图辅助 | 系统自带 **Windows PowerShell 5.1**（`powershell.exe`）+ WPF；无需 .NET SDK、Node 依赖或编译步骤。 |
 | 权限 | 当前交互式 Windows 桌面会话的屏幕抓取。无需管理员 / UAC；不修改系统执行策略。 |
 
 ## 安装
 
-### 从本目录安装
+需要 DSH 0.3.0-rc.5 及以上；在 0.3.0-rc.5 上验证。
+
+### 方式一：npm 安装（推荐）
+
+包地址：[dsh-screenshot-ask-split on npm](https://www.npmjs.com/package/dsh-screenshot-ask-split)
+
+**DSH 界面**：DSH → **设置** → **插件** → **添加插件** → 在「包名或地址」填 `dsh-screenshot-ask-split` → **安装** → **重启 DSH**。
+
+**命令行**：
+
+```powershell
+dsh plugin --profile desktop add dsh-screenshot-ask-split
+```
+
+安装完成后在 DSH 插件页确认 **截图提问（Split）** 已启用，并重启 DSH。
+
+### 方式二：GitHub 源码安装
+
+适合跟随 `main` 最新源码或测试尚未发布到 npm 的改动；本机访问 GitHub 不稳定时请优先用上面的 npm 方式。
+
+1. **DSH 界面**：**设置 → 插件 → 添加插件**，在「包名或地址」填 `github:Xu-Zzzz/dsh-screenshot-ask-split`，点 **安装**，完成后**重启 DSH**。
+2. **命令行**：
+   ```powershell
+   dsh plugin --profile desktop add github:Xu-Zzzz/dsh-screenshot-ask-split
+   ```
+
+### 方式三：本地路径安装（开发 / 离线）
 
 二选一：
 
-1. **DSH 插件页**：**插件 → 添加插件**，在「包名或地址」填本目录的绝对路径（含 `package.json` 的那一层），点 **安装**，安装完成后点 **立即启用**。2.0.1 的已迁移目录是 `D:\dsh\plugins\dsh-screenshot-ask-split`。
+1. **DSH 插件页**：**设置 → 插件 → 添加插件**，在「包名或地址」填本目录的绝对路径（含 `package.json` 的那一层），点 **安装**，安装完成后点 **立即启用**并重启 DSH。2.0.1 的已迁移目录是 `D:\dsh\plugins\dsh-screenshot-ask-split`。
 2. **DSH CLI**：
    ```powershell
    dsh plugin --profile desktop add link:D:\dsh\plugins\dsh-screenshot-ask-split
