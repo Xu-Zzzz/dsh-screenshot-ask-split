@@ -1,6 +1,6 @@
 {
   "name": "dsh-screenshot-ask-split",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": false,
   "description": "A split screenshot button for the DSH composer: capture the current DSH window or hide DSH to capture the desktop, select an area, annotate it, and add it to the current draft through DSH's native attachment pipeline. Windows only.",
   "license": "MIT",
@@ -25,8 +25,8 @@
     "LICENSE"
   ],
   "engines": {
-  "dsh": ">=0.3.0-rc.4"
-},
+    "dsh": "^0.3.0-rc.5"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

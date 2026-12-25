@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const { useEffect, useLayoutEffect, useMemo, useRef, useState } = React;
 
     const NS = 'screenshotAskSplit';
-    const ROUTE = 'api/screenshot-ask/capture';
+    const ROUTE = '/api/screenshot-ask/capture';
     const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
     const DEFAULT_MAX_PIXELS = 64_000_000;
     const DEFAULT_MAX_IMAGES = 20;
@@ -68,6 +68,12 @@ window.__ModuleLoader__.load({
       'notice.unauthorized': '截图服务需要重新认证，请刷新页面后重试。',
       'notice.forbidden': '截图服务拒绝了请求（来源校验失败），请刷新页面后重试。',
       'notice.captureFailed': '截图失败，请重试。',
+      'notice.routeMissing': '截图插件的后台服务没有就绪。请完全退出 DSH 再打开；如果仍失败，请查看日志 {log}。',
+      'notice.hostFailed': '截图插件的后台启动失败：{reason}。请查看日志 {log}。',
+      'notice.helperUnavailableDetail': '截图辅助程序不可用：{reason}。请检查 Windows PowerShell 5.1 与 helper.ps1。',
+      'notice.helperFailed': '截图小助手没有成功完成：{reason}。详情已写入日志 {log}。',
+      'notice.captureDetail': '截图失败：{reason}。详情见日志 {log}。',
+      'notice.httpError': '截图服务返回了错误（HTTP {status}）。请查看日志 {log}。',
       'notice.windowNotFound': '找不到 DSH 窗口，截图已取消。',
       'notice.helperUnavailable': '截图辅助程序不可用，请检查 Windows PowerShell 5.1 是否可用。',
       'notice.imageDecode': '截图图片解析失败，请重试。',
@@ -127,6 +133,12 @@ window.__ModuleLoader__.load({
       'notice.unauthorized': 'The screenshot service needs a fresh sign-in. Refresh the page and try again.',
       'notice.forbidden': 'The screenshot service refused the request (origin check failed). Refresh the page and try again.',
       'notice.captureFailed': 'Screenshot capture failed. Please try again.',
+      'notice.routeMissing': 'The screenshot plugin backend is not ready. Fully quit and reopen DSH; if it still fails, read {log}.',
+      'notice.hostFailed': 'The screenshot plugin backend failed to start: {reason}. See {log}.',
+      'notice.helperUnavailableDetail': 'The screenshot helper is unavailable: {reason}. Check Windows PowerShell 5.1 and helper.ps1.',
+      'notice.helperFailed': 'The screenshot helper did not finish: {reason}. Details were written to {log}.',
+      'notice.captureDetail': 'Screenshot capture failed: {reason}. See {log} for details.',
+      'notice.httpError': 'The screenshot service returned an error (HTTP {status}). See {log}.',
       'notice.windowNotFound': 'The DSH window was not found, so capture was cancelled.',
       'notice.helperUnavailable': 'The screenshot helper is unavailable. Check that Windows PowerShell 5.1 is installed.',
       'notice.imageDecode': 'The screenshot image could not be decoded. Please try again.',
@@ -544,13 +556,19 @@ window.__ModuleLoader__.load({
       } catch {
         return { ok: false, status: 0, code: 'NETWORK', cancelled: false };
       }
+      let raw = '';
+      try { raw = await response.text(); } catch {}
       let value = null;
-      try { value = await response.json(); } catch {}
+      try { value = raw ? JSON.parse(raw) : null; } catch {}
       const code = value && typeof value.code === 'string' ? value.code : '';
+      const message = value && typeof value.message === 'string' ? value.message : '';
+      const logFile = value && typeof value.logFile === 'string' ? value.logFile : '';
       return {
         ok: response.ok && value?.ok === true,
         status: response.status,
         code,
+        message,
+        logFile,
         cancelled: value?.cancelled === true,
         reason: typeof value?.reason === 'string' ? value.reason : '',
         value,
@@ -558,14 +576,36 @@ window.__ModuleLoader__.load({
     }
 
     function failureKey(result) {
-      if (result.code === 'BUSY') return 'notice.busy';
-      if (result.code === 'UNSUPPORTED_PLATFORM') return 'notice.unsupported';
-      if (result.code === 'WINDOW_NOT_FOUND') return 'notice.windowNotFound';
-      if (result.code === 'HELPER_UNAVAILABLE') return 'notice.helperUnavailable';
-      if (result.code === 'NETWORK' || result.status === 0) return 'notice.network';
+      const code = typeof result.code === 'string' ? result.code : '';
+      const message = typeof result.message === 'string' ? result.message.trim() : '';
+      if (code === 'BUSY') return 'notice.busy';
+      if (code === 'UNSUPPORTED_PLATFORM') return 'notice.unsupported';
+      if (code === 'WINDOW_NOT_FOUND') return 'notice.windowNotFound';
+      if (code === 'HELPER_UNAVAILABLE') return message ? 'notice.helperUnavailableDetail' : 'notice.helperUnavailable';
+      if (code === 'HOST_APPLY_FAILED' || code === 'HOST_INIT_FAILED') return 'notice.hostFailed';
+      if (code.startsWith('HELPER_')) return 'notice.helperFailed';
+      if (code === 'NETWORK' || result.status === 0) return 'notice.network';
       if (result.status === 401) return 'notice.unauthorized';
       if (result.status === 403) return 'notice.forbidden';
+      if (result.status === 404) return 'notice.routeMissing';
+      if (message) return 'notice.captureDetail';
+      if (result.status >= 500) return 'notice.httpError';
       return 'notice.captureFailed';
+    }
+
+    function failureNotice(result) {
+      const key = failureKey(result);
+      if (!['notice.routeMissing', 'notice.hostFailed', 'notice.helperUnavailableDetail',
+        'notice.helperFailed', 'notice.captureDetail', 'notice.httpError'].includes(key)) {
+        return { key, params: null };
+      }
+      const message = typeof result.message === 'string'
+        ? result.message.replace(/\s+/g, ' ').trim().slice(0, 360)
+        : '';
+      const logFile = typeof result.logFile === 'string' && result.logFile.trim()
+        ? result.logFile.trim().slice(0, 360)
+        : '%TEMP%\\dsh-plugin-screenshot-ask.log';
+      return { key, params: { reason: message || '未知错误', log: logFile, status: result.status } };
     }
 
     function decodeImage(dataUrl) {
@@ -1559,7 +1599,8 @@ window.__ModuleLoader__.load({
         }, signal);
         if (!flow.isCurrent(token)) return;
         if (!result.ok) {
-          flow.fail(token, failureKey(result));
+          const notice = failureNotice(result);
+          flow.fail(token, notice.key, notice.params);
           return;
         }
         if (mode === 'desktop' && result.cancelled) {
@@ -1644,6 +1685,7 @@ window.__ModuleLoader__.load({
         formatMiB,
         formatPixels,
         failureKey,
+        failureNotice,
         clamp,
         classifyLimit,
         createHistory,

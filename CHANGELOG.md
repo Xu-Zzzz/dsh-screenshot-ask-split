@@ -1,5 +1,18 @@
 # 更新记录
 
+## 2.0.1 — 宿主加载与可诊断性修复
+
+- **根因修复**：2.0.0 的宿主 `apply` 只调用一次 `ctx.get('connection')`，拿不到就静默 `return`，又没有声明对 `connection` 的依赖；重装/重载时 Cordis 还没把该服务标为 active，于是路由永不注册，客户端按钮却仍在。2.0.1 导出 `inject = ['connection']`，由 Cordis 等服务就绪后再注册 `/api/screenshot-ask/capture`。
+- 澄清旧日志：`%TEMP%\dsh-plugin-screenshot-ask.log` 中的 `server started / server warm`、`capture-region` 来自旧包 `dsh-plugin-screenshot-ask@0.2.10`；2.0.0 自身没有任何日志代码。2.0.1 的每条新日志以 `dsh-screenshot-ask-split 2.0.1 activating` 开头。
+- 宿主每次激活追加 UTF-8 日志：apply、绝对模块/helper 路径、路由注册、`server started`、启动探针 `server warm`、请求与 helper 结果；失败写明具体原因，取消失败（含 `cancelled(user)` / `cancelled(timeout)` 等）。
+- helper 启动更稳健：`helper.ps1` 与 `powershell.exe` 都用绝对路径，`spawn` 只传参数数组、不经过 shell/命令行拼接，支持中文、空格目录；新增 `probe` 动作，在启动时实际编译 WPF 类型并自检。`server warm` 是一次性探针成功，不是常驻服务。
+- 界面不再一律显示“截图失败，请重试”：404 未注册、宿主初始化失败、helper 不可用/报错/异常退出/超时等都有对应提示，并附带宿主返回的具体原因和日志路径。
+- 宿主初始化失败仍注册降级路由，返回 `HOST_APPLY_FAILED` 与原因（同时写日志）；无 Web `connection` 的非界面组合由 Cordis 等待依赖，不再静默假装已启动。
+- 客户端请求路径改为绝对 `/api/screenshot-ask/capture`，读取 JSON 错误的 `message/logFile`，并补齐中英文提示；修复 `engines.dsh` 与测试/文档不一致（统一为 `^0.3.0-rc.5`）。
+- 测试由 20 项扩为 24 项，新增 connection 注入与缺服务不静默、warm 探针成功/失败日志、宿主初始化失败可回报、中文+空格绝对路径 argv 与 spawn 失败原因、helper 缺失路径等回归用例。
+- 已从界面「添加插件 → 包名或地址」填写纯英文本地路径 `D:\dsh\plugins\dsh-screenshot-ask-split` 重装并启用；profile 仍由 pnpm 规范化成 `link:D:/dsh/plugins/dsh-screenshot-ask-split`，运行时代码不依赖该字符串。
+- 验证记录见 `docs/VERIFY-v2.0.1.md`；发布快照 `../releases/dsh-screenshot-ask-split-v2.0.1.zip`。
+
 ## 2.0.0 — 标注版
 
 - 选区确认后进入 canvas 标注编辑器；不丢失选区裁剪尺寸，导出尺寸 = 选区物理像素。

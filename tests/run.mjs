@@ -29,6 +29,17 @@ function test(name, callback) {
   return Promise.resolve();
 }
 
+function memoryLogger(file = 'C:\\Temp\\dsh-plugin-screenshot-ask.log') {
+  const entries = [];
+  return {
+    file,
+    entries,
+    write(message, detail = '') {
+      entries.push(detail ? `${message}: ${detail}` : message);
+    },
+  };
+}
+
 function loadClient() {
   let registration;
   const sandbox = {
@@ -203,15 +214,36 @@ await test('flow cancel aborts in-flight work and stale tokens are ignored', () 
   assert.equal(flow.get().notice.key, 'notice.timeout');
 });
 
-await test('failure keys map helper/platform errors to localized notices', () => {
+await test('failure keys map errors and keep an actionable server reason', () => {
   assert.equal(client.failureKey({ code: 'BUSY', status: 409 }), 'notice.busy');
   assert.equal(client.failureKey({ code: 'UNSUPPORTED_PLATFORM', status: 501 }), 'notice.unsupported');
   assert.equal(client.failureKey({ code: 'WINDOW_NOT_FOUND', status: 502 }), 'notice.windowNotFound');
   assert.equal(client.failureKey({ code: 'HELPER_UNAVAILABLE', status: 503 }), 'notice.helperUnavailable');
+  assert.equal(client.failureKey({ code: 'HELPER_UNAVAILABLE', status: 503, message: 'helper.ps1 missing' }), 'notice.helperUnavailableDetail');
+  assert.equal(client.failureKey({ code: 'HELPER_ERROR', status: 502, message: 'boom' }), 'notice.helperFailed');
+  assert.equal(client.failureKey({ code: 'HELPER_FAILED', status: 502 }), 'notice.helperFailed');
+  assert.equal(client.failureKey({ code: 'HELPER_TIMEOUT', status: 502 }), 'notice.helperFailed');
+  assert.equal(client.failureKey({ code: 'HOST_APPLY_FAILED', status: 503 }), 'notice.hostFailed');
   assert.equal(client.failureKey({ code: 'NETWORK', status: 0 }), 'notice.network');
   assert.equal(client.failureKey({ code: '', status: 401 }), 'notice.unauthorized');
   assert.equal(client.failureKey({ code: '', status: 403 }), 'notice.forbidden');
-  assert.equal(client.failureKey({ code: 'NOPE', status: 502 }), 'notice.captureFailed');
+  assert.equal(client.failureKey({ code: '', status: 404 }), 'notice.routeMissing');
+  assert.equal(client.failureKey({ code: 'NOPE', status: 502, message: '磁盘已满' }), 'notice.captureDetail');
+  assert.equal(client.failureKey({ code: 'NOPE', status: 502 }), 'notice.httpError');
+  assert.equal(client.failureKey({ code: 'NOPE', status: 400 }), 'notice.captureFailed');
+
+  const helper = client.failureNotice({ code: 'HELPER_FAILED', status: 502, message: '退出码 1', logFile: 'C:\\Temp\\shot.log' });
+  assert.equal(helper.key, 'notice.helperFailed');
+  assert.equal(helper.params.reason, '退出码 1');
+  assert.equal(helper.params.log, 'C:\\Temp\\shot.log');
+  assert.equal(helper.params.status, 502);
+  const route = client.failureNotice({ code: '', status: 404 });
+  assert.equal(route.key, 'notice.routeMissing');
+  assert.match(route.params.log, /dsh-plugin-screenshot-ask\.log$/);
+  assert.match(client.ZH['notice.routeMissing'], /\{log\}/);
+  assert.match(client.EN['notice.routeMissing'], /\{log\}/);
+  assert.match(client.ZH['notice.helperFailed'], /\{reason\}/);
+  assert.match(client.EN['notice.helperFailed'], /\{reason\}/);
 });
 
 await test('annotation options include three shapes, red/yellow/blue, and three widths', () => {
@@ -407,9 +439,11 @@ await test('host clean helpers bound text and fill localized label defaults', ()
   assert.equal(host.__test.HIDE_DELAY_MS, 350);
 });
 
-await test('host route is registered as an owner-only /api Connection fetch route', () => {
+await test('host injects connection, registers its route, and never silently skips a missing service', () => {
+  assert.deepEqual(Array.from(host.inject), ['connection']);
   const registrations = [];
-  let cleanup;
+  const cleanups = [];
+  const logger = memoryLogger();
   const ctx = {
     get(name) {
       assert.equal(name, 'connection');
@@ -423,11 +457,12 @@ await test('host route is registered as an owner-only /api Connection fetch rout
       };
     },
     effect(callback) {
-      cleanup = callback();
+      const cleanup = callback();
+      cleanups.push(cleanup);
       return cleanup;
     },
   };
-  host.apply(ctx);
+  host.__test.activateHost(ctx, { logger, forceProbe: false });
   assert.equal(registrations.length, 1);
   const route = registrations[0];
   assert.equal(route.path, host.__test.CAPTURE_ROUTE);
@@ -435,11 +470,131 @@ await test('host route is registered as an owner-only /api Connection fetch rout
   assert.deepEqual([...route.methods], ['POST']);
   assert.equal(route.requestBody, 'buffered');
   assert.equal(typeof route.fetch, 'function');
-  assert.equal(typeof cleanup, 'function');
+  assert.equal(cleanups.length, 3);
+  assert.ok(cleanups.every((cleanup) => typeof cleanup === 'function'));
+  assert.ok(path.isAbsolute(host.__test.HELPER_PATH));
+  assert.ok(path.isAbsolute(host.__test.POWERSHELL));
+  assert.ok(logger.entries.some((line) => line.includes('route: /api/screenshot-ask/capture registered')));
+  assert.ok(logger.entries.some((line) => line.includes('server: server started')));
+
+  const missingLogger = memoryLogger();
+  assert.throws(() => host.__test.activateHost({
+    get() { return undefined; },
+    effect() {},
+  }, { logger: missingLogger, forceProbe: false }), /连接服务|connection/);
+  assert.ok(missingLogger.entries.some((line) => line.includes('apply: FAILED')));
+});
+
+await test('host logs warm probe success and reports a failed probe', async () => {
+  const makeCtx = () => ({
+    get() { return { fetch: { register() { return () => {}; } } }; },
+    effect(callback) { return callback(); },
+  });
+  const makeProbe = (result) => {
+    let canceled = 0;
+    return {
+      child: { pid: 4242 },
+      cancel() { canceled += 1; },
+      done: Promise.resolve(result),
+      get canceled() { return canceled; },
+    };
+  };
+  const logger = memoryLogger();
+  let probeRequest = null;
+  host.__test.activateHost(makeCtx(), {
+    logger,
+    forceProbe: true,
+    launchProbe(request, kind) {
+      probeRequest = { request, kind };
+      return makeProbe({ ok: true, kind: 'probe', pid: 4242 });
+    },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(probeRequest, { request: { action: 'probe' }, kind: 'warmup' });
+  assert.ok(logger.entries.some((line) => line.includes('server warm') && line.includes('pid 4242')));
+
+  const failedLogger = memoryLogger();
+  host.__test.activateHost(makeCtx(), {
+    logger: failedLogger,
+    forceProbe: true,
+    launchProbe() { return makeProbe({ ok: false, code: 'HELPER_ERROR', message: '模拟预热失败' }); },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(failedLogger.entries.some((line) => line.includes('server: warm probe failed') && line.includes('模拟预热失败')));
+});
+
+await test('host initialization failure stays reportable to the UI and is written to the log', async () => {
+  const registrations = [];
+  const logger = memoryLogger();
+  const ctx = {
+    get() { return { fetch: { register(route) { registrations.push(route); return () => {}; } } }; },
+    effect(callback) { return callback(); },
+  };
+  host.__test.activateHost(ctx, {
+    logger,
+    forceProbe: false,
+    createCapture() { throw new Error('初始化炸了'); },
+  });
+  assert.equal(registrations.length, 1);
+  assert.ok(logger.entries.some((line) => line.includes('capture handler initialization failed') && line.includes('初始化炸了')));
+  assert.ok(logger.entries.some((line) => line.includes('server: server NOT started')));
+  const response = await registrations[0].fetch(new Request('http://127.0.0.1/api/screenshot-ask/capture', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"window"}',
+  }));
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.code, 'HOST_APPLY_FAILED');
+  assert.match(body.message, /初始化炸了/);
+  assert.equal(body.logFile, logger.file);
+});
+
+await test('helper spawn uses an absolute Unicode-safe argv and reports spawn failure with its reason', async () => {
+  const helperPath = 'C:\\Users\\张三\\My Plugins\\截图 插件\\helper.ps1';
+  const args = host.__test.buildHelperArgs('eA==', helperPath);
+  assert.equal(args[args.indexOf('-File') + 1], helperPath);
+  assert.equal(args[args.indexOf('-RequestBase64') + 1], 'eA==');
+  assert.equal(args.filter((arg) => arg === helperPath).length, 1);
+
+  let seen = null;
+  const logger = memoryLogger();
+  const job = host.__test.launchHelper({ action: 'probe' }, 'warmup', undefined, {
+    logger,
+    helperPath,
+    powershellPath: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    spawn(command, spawnArgs, spawnOptions) {
+      seen = { command, spawnArgs, spawnOptions };
+      throw Object.assign(new Error('模拟 spawn 失败'), { code: 'ENOENT' });
+    },
+  });
+  const result = await job.done;
+  assert.equal(seen.command, 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
+  assert.equal(seen.spawnArgs[seen.spawnArgs.indexOf('-File') + 1], helperPath);
+  assert.equal(seen.spawnOptions.shell, undefined);
+  assert.equal(seen.spawnOptions.windowsHide, true);
+  assert.deepEqual(Array.from(seen.spawnOptions.stdio), ['pipe', 'pipe', 'pipe']);
+  assert.equal(result.code, 'HELPER_SPAWN_FAILED');
+  assert.match(result.message, /无法启动 Windows 截图助手/);
+  assert.match(result.message, /模拟 spawn 失败/);
+  assert.ok(logger.entries.some((line) => line.includes('helper: spawn failed') && line.includes(helperPath)));
+});
+
+await test('missing helper or PowerShell returns the concrete path in the UI-facing error', async () => {
+  const missingHelper = 'C:\\missing-helper-dir\\helper.ps1';
+  const logger = memoryLogger();
+  const handler = host.createCaptureHandler({ logger, helperPath: missingHelper });
+  const response = await handler.handle(new Request('http://127.0.0.1/api/screenshot-ask/capture', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"window"}',
+  }));
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.code, 'HELPER_UNAVAILABLE');
+  assert.match(body.message, /helper\.ps1/);
+  assert.equal(body.logFile, logger.file);
+  assert.ok(logger.entries.some((line) => line.includes('helper unavailable') && line.includes('helper.ps1')));
 });
 
 await test('host handler rejects non-Windows, malformed content, and invalid actions', async () => {
-  const unsupported = host.createCaptureHandler({ isWindows: false });
+  const unsupported = host.createCaptureHandler({ isWindows: false, logger: memoryLogger() });
   const unsupportedResponse = await unsupported.handle(new Request('http://127.0.0.1/api/screenshot-ask/capture', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"window"}',
   }));
@@ -448,7 +603,8 @@ await test('host handler rejects non-Windows, malformed content, and invalid act
 
   let launched = 0;
   const handler = host.createCaptureHandler({
-    isWindows: true, helperAvailable: () => true, launchHelper() { launched += 1; throw new Error('must not launch'); },
+    isWindows: true, logger: memoryLogger(), helperAvailable: () => true,
+    launchHelper() { launched += 1; throw new Error('must not launch'); },
   });
   const wrongType = await handler.handle(new Request('http://127.0.0.1/api/screenshot-ask/capture', {
     method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'hello',
@@ -487,6 +643,7 @@ await test('host handler permits one helper at a time and cleans up after finish
   };
   const handler = host.createCaptureHandler({
     isWindows: true,
+    logger: memoryLogger(),
     helperAvailable: () => true,
     launchHelper(request, kind, signal) {
       launchedRequest = request;
@@ -538,6 +695,7 @@ await test('helper is a self-contained ASCII PowerShell 5.1 WPF script with no d
   assert.match(helper, /MemoryStream/);
   assert.match(helper, /ReadLineAsync/);
   assert.match(helper, /180000/);
+  assert.match(helper, /'probe'/);
   assert.equal(/WriteAllBytes|\.Save\([^)]*Path|ImageFormat\.Png.*FileStream/.test(helper), false);
 });
 

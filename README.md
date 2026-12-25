@@ -1,8 +1,8 @@
 # 截图提问（Split）— DSH 插件
 
-> 版本 **2.0.0**：split 截图按钮 + 两种截图路径 + 八把手框选 + 矩形 / 椭圆 / 自由画笔标注 + 原生草稿附件。Windows only，无构建步骤。
+> 版本 **2.0.1**：split 截图按钮 + 两种截图路径 + 八把手框选 + 矩形 / 椭圆 / 自由画笔标注 + 原生草稿附件。Windows only，无构建步骤。2.0.1 修复宿主 `connection` 时序缺陷，补齐诊断日志、可读错误和中文/空格绝对路径启动。
 >
-> 发布快照：[v2.0.0 标注版](../releases/dsh-screenshot-ask-split-v2.0.0.zip)（当前目录内容）；历史版本 [v1.0.0 最小可用版](../releases/dsh-screenshot-ask-split-v1.0.0.zip)（按钮 + 两种框选 + 原生草稿）。
+> 发布快照：[v2.0.1 稳定版](../releases/dsh-screenshot-ask-split-v2.0.1.zip)（当前目录内容）；历史版本 [v2.0.0 标注版](../releases/dsh-screenshot-ask-split-v2.0.0.zip)、[v1.0.0 最小可用版](../releases/dsh-screenshot-ask-split-v1.0.0.zip)。
 
 在 DeepSeek Harness 输入框工具行中，「工作区内修改」右侧新增一个一体两半的截图按钮：
 
@@ -36,14 +36,20 @@
 
 二选一：
 
-1. **DSH 插件页**：**插件 → 添加插件 → 本地目录**，选择本目录（含 `package.json` 的那一层），安装并开启。
+1. **DSH 插件页**：**插件 → 添加插件**，在「包名或地址」填本目录的绝对路径（含 `package.json` 的那一层），点 **安装**，安装完成后点 **立即启用**。2.0.1 的已迁移目录是 `D:\dsh\plugins\dsh-screenshot-ask-split`。
 2. **DSH CLI**：
    ```powershell
-   dsh plugin --profile desktop add link:D:\dsh\工作区1\dsh-screenshot-ask-split
+   dsh plugin --profile desktop add link:D:\dsh\plugins\dsh-screenshot-ask-split
    ```
-   路径有空格时整体加引号。随后在 DSH 插件页确认 **Screenshot ask (Split)** 已启用。
+   路径有空格时整体加引号。随后在 DSH 插件页确认 **截图提问（Split）** 已启用。
 
-本机已通过 DSH 的 `plugin_manager install_bundle` 实际安装、启用并做过停用 / 启用 / 卸载 / 重装验证（最终返回 `version: 2.0.0`）。本地 `link:` 目录改了 `client.js` 后刷新 DSH 页面即可加载更新；改了宿主 `index.js` 需要 profile 重载 / 重启 DSH。
+2.0.1 已在本机 **DSH 桌面端 0.3.0-rc.5 / desktop profile** 通过界面「添加插件」填 `D:\dsh\plugins\dsh-screenshot-ask-split` 安装并启用。pnpm 会把依赖规范化成 `link:D:/dsh/plugins/dsh-screenshot-ask-split`（正斜杠只存在于这个安装字段；运行时代码不解析它，而是用 Node 加载到的真实模块目录定位 `helper.ps1`）。本地 `link:` 目录改了 `client.js` 后刷新 DSH 页面即可加载更新；改了宿主 `index.js` 需要 profile 重载 / 重启 DSH。
+
+### 日志与故障定位（2.0.1）
+
+- 日志：`%TEMP%\dsh-plugin-screenshot-ask.log`，每次激活追加 UTF-8 行。2.0.1 新日志以 `apply: dsh-screenshot-ask-split 2.0.1 activating` 开头；旧包里同名的 `server started / server warm / capture-region` 行属于 `dsh-plugin-screenshot-ask@0.2.10`，**不是本插件**。
+- 正常激活会写 `route: /api/screenshot-ask/capture registered`、`server: server started (host pid …)`，随后 helper 探针成功写 `server warm (helper probe ok, pid …, … ms)`。这里的 `server` 指宿主路由已就绪；`server warm` 是启动自检（helper 启动后编译 WPF 类型并返回 probe 结果），不是另起了常驻 HTTP 服务，实际截图仍是每次按需启动 helper。
+- `request:` / `helper:` 行记录每次请求、启动、尺寸、退出、取消原因（如 `cancelled(user)`、`cancelled(timeout)`）或具体错误；界面的失败提示会带上宿主/helper 返回的原因与日志文件位置，而不是只显示“截图失败，请重试”。
 
 ### 启用 / 停用 / 卸载
 
@@ -51,7 +57,7 @@
   - 注意：当前 DSH 里只关 Host 行（`set_plugin(target='include:screenshot-ask-split', enabled=false)`）会停掉宿主服务，但已选择的 bundle 浏览器半仍可留在页面中。要完整停用请关 bundle 开关或直接卸载。
 - 插件详情 → **移除**；或 `plugin_manager remove_bundle`（目标 `dsh-screenshot-ask-split`）。
 - 停用/卸载时，宿主会取消正在进行的辅助进程；WPF 选区层监听父进程退出会在其消失时恢复 DSH 窗口并退出；客户端 store 与覆盖层随组件卸载清空。不会在 profile 里留下插件自己的状态文件。
-- v1.0.0 压缩包与 v2.0.0 压缩包都在 [releases](../releases) 中；v1 是标注功能加入前的最小可用快照。
+- v1.0.0、v2.0.0、v2.0.1 压缩包都在 [releases](../releases) 中。
 
 ## 使用
 
@@ -126,6 +132,8 @@
 ### 宿主服务与准入
 
 - 宿主注册一个 **DSH Connection 精确 Fetch 路由**：`/api/screenshot-ask/capture`（仅 `POST`，`application/json`，请求体上限 8 KiB）。
+- 2.0.1 起宿主插件声明 `inject = ['connection']`：Cordis 会等 Connection 服务 active 后才调用 `apply` 注册路由（2.0.0 正是在这里只 `ctx.get` 一次后静默返回，重装/重载时路由没注册而客户端照常显示）。
+- 2.0.1 起 `helper.ps1` 与 `powershell.exe` 都取绝对路径；`spawn` 用独立参数数组、`windowsHide`，不拼命令行/不经 shell，因此中文和空格路径都按 Windows Unicode argv 传递。`probe` 动作只用于启动自检，不接受来自界面的拍照请求。
 - 该路由只位于 DSH `/api` 认证桥后：DSH WebServer 的 `/api` 使用 `auth: 'required'`；Connection 在校验 Host / Origin / `sec-fetch-site` 后检查凭据，并在精确路由分发前要求 `peer.principal.kind === 'owner'`。没有新增监听端口，也没有绕过认证的独立 HTTP 入口。
 - 实测无凭据请求 → `401 Unauthorized`；带 `Origin: http://evil.example` → `403 Forbidden`；未认证 GET 也被 `/api` 入口拒绝。
 - 当前版本 Connection 服务没有 `requestRejection` 方法（`cordis_inspect` 核对过服务面）；这里使用的是 DSH 当前官方、受支持的等价准入入口：认证 `/api` + owner-only 精确 Fetch 路由，而不是伪造一个不存在的 API。
@@ -160,11 +168,11 @@
 node tests/run.mjs
 ```
 
-v2 当前 20 项通过，覆盖：bundle / client manifest、文件存在、中英展示元数据、官方插槽的逐项注册；tooltip 精确文案；默认上限；单活动流程与「正在进行」；取消 abort 与旧 token 忽略；三种形状 / 三色 / 三档线宽；历史 add/undo/redo/clear/undo-clear；手势规范化与最小尺寸；canvas 绘制调用（矩形 / 椭圆 / 画笔，无填充 / 无单独标注层输出）；合成导出调用；像素 / 字节 / 附件数超限不进入草稿；宿主路由声明与 400 / 409 / 501 分支；活动辅助单例和 stopActive；`helper.ps1` 的 ASCII、DPI、WPF、内存流、180 秒与无落盘检查。
+v2.0.1 当前 **24 项通过**，覆盖：bundle / client manifest、文件存在、中英展示元数据、官方插槽的逐项注册；tooltip 精确文案；默认上限；单活动流程与「正在进行」；取消 abort 与旧 token 忽略；三种形状 / 三色 / 三档线宽；历史 add/undo/redo/clear/undo-clear；手势规范化与最小尺寸；canvas 绘制调用；合成导出调用；超限不进入草稿；`connection` 依赖注入与缺服务不静默、warm 探针成功/失败日志、宿主初始化失败可回报给界面、中文/空格绝对路径 argv 与 spawn 失败原因、helper 缺失路径；活动辅助单例和 stopActive；`helper.ps1` 的 ASCII、DPI、WPF、内存流、180 秒与无落盘检查。
 
 ### 手工验收（已实测）
 
-详细记录见 [docs/VERIFY-v2.md](docs/VERIFY-v2.md)，v1 记录见 [docs/VERIFY-v1.md](docs/VERIFY-v1.md)。
+2.0.1 当前实测记录见 [docs/VERIFY-v2.0.1.md](docs/VERIFY-v2.0.1.md)。下文是 v2.0.0 的历史手工脚本，仅作参考；v2.0.0 记录中关于宿主加载成功的断言已由 2.0.1 的根因分析纠正，旧记录见 [docs/VERIFY-v2.md](docs/VERIFY-v2.md)，v1 见 [docs/VERIFY-v1.md](docs/VERIFY-v1.md)。
 
 1. 找到「工作区内修改」右侧的 `截图 | ▾`；tooltip / 无障碍名称分别为 `截图（当前窗口）`、`隐藏 DSH 后截图（桌面）`。
 2. 左半：点击 → 等定格 → 拖框 → 拖右下把手 / 拖框内 → `Enter` /「标注」→ 标注工具条出现 → 分别选矩形 + 红、椭圆 + 黄、画笔 + 蓝 + 粗并各画一笔。

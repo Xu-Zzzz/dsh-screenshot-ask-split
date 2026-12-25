@@ -1,5 +1,7 @@
 # v2.0.0 实测记录
 
+> **历史记录 / 已被 2.0.1 纠正：** 2.0.1 诊断确认 v2.0.0 的宿主 `apply` 没有声明 `connection` 注入，只 `ctx.get('connection')` 一次，服务尚未 active 时会静默返回，精确路由从未注册。因此本文中“20 项通过”“安装后宿主路由可用”等结论不可作为当前证据；旧的 `server started / server warm` 日志实际属于已卸载的 `dsh-plugin-screenshot-ask@0.2.10`。请以 [VERIFY-v2.0.1.md](VERIFY-v2.0.1.md) 为准。本文其余内容仅保留作历史 UI 说明参考。
+
 环境：DSH `0.3.0-rc.5`、Windows 11、单显示器 `3440×1440`（100% 系统缩放 / WPF 1 DIP = 1 px）、DSH 窗口 `3440×1392`。
 
 ## UI 与标注（窗口路径）

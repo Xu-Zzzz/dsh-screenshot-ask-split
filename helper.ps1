@@ -690,6 +690,13 @@ try {
   [DshShot.Win32]::EnableDpiAwareness()
 
   $action = [string]$request.action
+  if ($action -eq 'probe') {
+    Write-Result @{
+      ok = $true; kind = 'probe'; pid = $PID
+      powershell = $PSVersionTable.PSVersion.ToString()
+    }
+    exit 0
+  }
   if ($action -eq 'capture-window') {
     $title = [string]$request.windowTitle
     $handle = [DshShot.Win32]::FindWindowByTitle($title)
