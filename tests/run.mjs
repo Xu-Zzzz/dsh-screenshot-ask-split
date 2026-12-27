@@ -90,7 +90,9 @@ await test('manifest is a standard no-build DSH bundle', () => {
   assert.equal(pkg.exports['./client'], './client.js');
   assert.equal(pkg.exports['./icon'], './icon.svg');
   assert.equal(pkg.dependencies, undefined);
-  assert.equal(pkg.engines.dsh, '^0.3.0-rc.5');
+  assert.equal(pkg.version, '2.0.2');
+  assert.equal(pkg.engines.dsh, '>=0.3.0-rc.5 <0.5.0');
+  assert.equal(host.__test.PLUGIN_VERSION, pkg.version);
   for (const entry of pkg.files) {
     if (entry.includes('*')) continue;
     assert.equal(fs.existsSync(path.join(root, entry)), true, `${entry} must exist`);

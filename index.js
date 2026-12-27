@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const HELPER_PATH = path.join(HERE, 'helper.ps1');
 const CAPTURE_ROUTE = '/api/screenshot-ask/capture';
-const PLUGIN_VERSION = '2.0.1';
+const PLUGIN_VERSION = '2.0.2';
 const LOG_FILE_NAME = 'dsh-plugin-screenshot-ask.log';
 const LOG_PATH = process.env.DSH_SCREENSHOT_ASK_LOG
   ? path.resolve(process.env.DSH_SCREENSHOT_ASK_LOG)

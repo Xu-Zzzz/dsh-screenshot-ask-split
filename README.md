@@ -1,10 +1,10 @@
 # 截图提问（Split）— DSH 插件
 
-> 版本 **2.0.1**：split 截图按钮 + 两种截图路径 + 八把手框选 + 矩形 / 椭圆 / 自由画笔标注 + 原生草稿附件。Windows only，无构建步骤。2.0.1 修复宿主 `connection` 时序缺陷，补齐诊断日志、可读错误和中文/空格绝对路径启动。
+> 版本 **2.0.2**：split 截图按钮 + 两种截图路径 + 八把手框选 + 矩形 / 椭圆 / 自由画笔标注 + 原生草稿附件。Windows only，无构建步骤。2.0.2 放宽 DSH 兼容范围到 0.4.x，在 DSH 0.4.0-rc.1 上继续可用。
 >
-> 发布快照：[v2.0.1 稳定版](../releases/dsh-screenshot-ask-split-v2.0.1.zip)（当前目录内容）；历史版本 [v2.0.0 标注版](../releases/dsh-screenshot-ask-split-v2.0.0.zip)、[v1.0.0 最小可用版](../releases/dsh-screenshot-ask-split-v1.0.0.zip)。
+> 发布快照：[v2.0.2 兼容版](../releases/dsh-screenshot-ask-split-v2.0.2.zip)（当前目录内容）；历史版本 [v2.0.1 稳定版](../releases/dsh-screenshot-ask-split-v2.0.1.zip)、[v2.0.0 标注版](../releases/dsh-screenshot-ask-split-v2.0.0.zip)、[v1.0.0 最小可用版](../releases/dsh-screenshot-ask-split-v1.0.0.zip)。
 >
-> 发布说明：[RELEASE-v2.0.1.md](RELEASE-v2.0.1.md)。
+> 发布说明：[RELEASE-v2.0.2.md](RELEASE-v2.0.2.md)。
 
 在 DeepSeek Harness 输入框工具行中，「工作区内修改」右侧新增一个一体两半的截图按钮：
 
@@ -28,13 +28,13 @@
 | 项目 | 要求 |
 |---|---|
 | 操作系统 | **仅 Windows 10 / 11**。macOS、Linux 不支持；在 macOS 上按钮会显示「仅支持 Windows」并处于禁用态，宿主接口也返回 `UNSUPPORTED_PLATFORM`，不会静默失败。 |
-| DSH | 需要 DSH 0.3.0-rc.5 及以上；在 0.3.0-rc.5 上验证（`engines.dsh: ^0.3.0-rc.5`），按实际运行的官方插槽与 Connection / attachment API 适配。 |
+| DSH | 需要 DSH 0.3.0-rc.5 及以上；已在 0.3.0-rc.5 与 0.4.0-rc.1 上验证（`engines.dsh: >=0.3.0-rc.5 <0.5.0`），按实际运行的官方插槽与 Connection / attachment API 适配。 |
 | 截图辅助 | 系统自带 **Windows PowerShell 5.1**（`powershell.exe`）+ WPF；无需 .NET SDK、Node 依赖或编译步骤。 |
 | 权限 | 当前交互式 Windows 桌面会话的屏幕抓取。无需管理员 / UAC；不修改系统执行策略。 |
 
 ## 安装
 
-需要 DSH 0.3.0-rc.5 及以上；在 0.3.0-rc.5 上验证。
+需要 DSH 0.3.0-rc.5 及以上；在 0.3.0-rc.5 与 0.4.0-rc.1 上验证。
 
 ### 方式一：npm 安装（推荐）
 
@@ -64,18 +64,18 @@ dsh plugin --profile desktop add dsh-screenshot-ask-split
 
 二选一：
 
-1. **DSH 插件页**：**设置 → 插件 → 添加插件**，在「包名或地址」填本目录的绝对路径（含 `package.json` 的那一层），点 **安装**，安装完成后点 **立即启用**并重启 DSH。2.0.1 的已迁移目录是 `D:\dsh\plugins\dsh-screenshot-ask-split`。
+1. **DSH 插件页**：**设置 → 插件 → 添加插件**，在「包名或地址」填本目录的绝对路径（含 `package.json` 的那一层），点 **安装**，安装完成后点 **立即启用**并重启 DSH。当前源码目录是 `D:\dsh\plugins\dsh-screenshot-ask-split`。
 2. **DSH CLI**：
    ```powershell
    dsh plugin --profile desktop add link:D:\dsh\plugins\dsh-screenshot-ask-split
    ```
    路径有空格时整体加引号。随后在 DSH 插件页确认 **截图提问（Split）** 已启用。
 
-2.0.1 已在本机 **DSH 桌面端 0.3.0-rc.5 / desktop profile** 通过界面「添加插件」填 `D:\dsh\plugins\dsh-screenshot-ask-split` 安装并启用。pnpm 会把依赖规范化成 `link:D:/dsh/plugins/dsh-screenshot-ask-split`（正斜杠只存在于这个安装字段；运行时代码不解析它，而是用 Node 加载到的真实模块目录定位 `helper.ps1`）。本地 `link:` 目录改了 `client.js` 后刷新 DSH 页面即可加载更新；改了宿主 `index.js` 需要 profile 重载 / 重启 DSH。
+2.0.2 已在本机 **DSH 桌面端 0.4.0-rc.1 / desktop profile** 以本地路径安装并启用（2.0.1 曾在 0.3.0-rc.5 上验证）。pnpm 会把依赖规范化成 `link:D:/dsh/plugins/dsh-screenshot-ask-split`（正斜杠只存在于这个安装字段；运行时代码不解析它，而是用 Node 加载到的真实模块目录定位 `helper.ps1`）。本地 `link:` 目录改了 `client.js` 后刷新 DSH 页面即可加载更新；改了宿主 `index.js` 需要 profile 重载 / 重启 DSH。
 
-### 日志与故障定位（2.0.1）
+### 日志与故障定位（2.0.1+）
 
-- 日志：`%TEMP%\dsh-plugin-screenshot-ask.log`，每次激活追加 UTF-8 行。2.0.1 新日志以 `apply: dsh-screenshot-ask-split 2.0.1 activating` 开头；旧包里同名的 `server started / server warm / capture-region` 行属于 `dsh-plugin-screenshot-ask@0.2.10`，**不是本插件**。
+- 日志：`%TEMP%\dsh-plugin-screenshot-ask.log`，每次激活追加 UTF-8 行。2.0.2 新日志以 `apply: dsh-screenshot-ask-split 2.0.2 activating` 开头（2.0.1 为 `2.0.1`）；旧包里同名的 `server started / server warm / capture-region` 行属于 `dsh-plugin-screenshot-ask@0.2.10`，**不是本插件**。
 - 正常激活会写 `route: /api/screenshot-ask/capture registered`、`server: server started (host pid …)`，随后 helper 探针成功写 `server warm (helper probe ok, pid …, … ms)`。这里的 `server` 指宿主路由已就绪；`server warm` 是启动自检（helper 启动后编译 WPF 类型并返回 probe 结果），不是另起了常驻 HTTP 服务，实际截图仍是每次按需启动 helper。
 - `request:` / `helper:` 行记录每次请求、启动、尺寸、退出、取消原因（如 `cancelled(user)`、`cancelled(timeout)`）或具体错误；界面的失败提示会带上宿主/helper 返回的原因与日志文件位置，而不是只显示“截图失败，请重试”。
 
@@ -85,7 +85,7 @@ dsh plugin --profile desktop add dsh-screenshot-ask-split
   - 注意：当前 DSH 里只关 Host 行（`set_plugin(target='include:screenshot-ask-split', enabled=false)`）会停掉宿主服务，但已选择的 bundle 浏览器半仍可留在页面中。要完整停用请关 bundle 开关或直接卸载。
 - 插件详情 → **移除**；或 `plugin_manager remove_bundle`（目标 `dsh-screenshot-ask-split`）。
 - 停用/卸载时，宿主会取消正在进行的辅助进程；WPF 选区层监听父进程退出会在其消失时恢复 DSH 窗口并退出；客户端 store 与覆盖层随组件卸载清空。不会在 profile 里留下插件自己的状态文件。
-- v1.0.0、v2.0.0、v2.0.1 压缩包都在 [releases](../releases) 中。
+- v1.0.0、v2.0.0、v2.0.1、v2.0.2 压缩包都在 [releases](../releases) 中。
 
 ## 使用
 
@@ -145,7 +145,7 @@ dsh plugin --profile desktop add dsh-screenshot-ask-split
 
 ## 官方 UI 扩展点与实现
 
-### 挂载位置（运行中的 `0.3.0-rc.5` 实测）
+### 挂载位置（`0.3.0-rc.5` 首次实测，`0.4.0-rc.1` 复核）
 
 - `cordis_inspect` 查到官方 `conversation.composer.bar`（single，`session-maybe`）声明：
   - `conversation.input.permission`（single，供权限控件占位，**不能追加**）；
@@ -196,11 +196,11 @@ dsh plugin --profile desktop add dsh-screenshot-ask-split
 node tests/run.mjs
 ```
 
-v2.0.1 当前 **24 项通过**，覆盖：bundle / client manifest、文件存在、中英展示元数据、官方插槽的逐项注册；tooltip 精确文案；默认上限；单活动流程与「正在进行」；取消 abort 与旧 token 忽略；三种形状 / 三色 / 三档线宽；历史 add/undo/redo/clear/undo-clear；手势规范化与最小尺寸；canvas 绘制调用；合成导出调用；超限不进入草稿；`connection` 依赖注入与缺服务不静默、warm 探针成功/失败日志、宿主初始化失败可回报给界面、中文/空格绝对路径 argv 与 spawn 失败原因、helper 缺失路径；活动辅助单例和 stopActive；`helper.ps1` 的 ASCII、DPI、WPF、内存流、180 秒与无落盘检查。
+v2.0.2 当前 **24 项通过**，覆盖：bundle / client manifest、版本与兼容范围、文件存在、中英展示元数据、官方插槽的逐项注册；tooltip 精确文案；默认上限；单活动流程与「正在进行」；取消 abort 与旧 token 忽略；三种形状 / 三色 / 三档线宽；历史 add/undo/redo/clear/undo-clear；手势规范化与最小尺寸；canvas 绘制调用；合成导出调用；超限不进入草稿；`connection` 依赖注入与缺服务不静默、warm 探针成功/失败日志、宿主初始化失败可回报给界面、中文/空格绝对路径 argv 与 spawn 失败原因、helper 缺失路径；活动辅助单例和 stopActive；`helper.ps1` 的 ASCII、DPI、WPF、内存流、180 秒与无落盘检查。
 
 ### 手工验收（已实测）
 
-2.0.1 当前实测记录见 [docs/VERIFY-v2.0.1.md](docs/VERIFY-v2.0.1.md)。下文是 v2.0.0 的历史手工脚本，仅作参考；v2.0.0 记录中关于宿主加载成功的断言已由 2.0.1 的根因分析纠正，旧记录见 [docs/VERIFY-v2.md](docs/VERIFY-v2.md)，v1 见 [docs/VERIFY-v1.md](docs/VERIFY-v1.md)。
+2.0.2 当前实测记录见 [docs/VERIFY-v2.0.2.md](docs/VERIFY-v2.0.2.md)，2.0.1 记录见 [docs/VERIFY-v2.0.1.md](docs/VERIFY-v2.0.1.md)。下文是 v2.0.0 的历史手工脚本，仅作参考；v2.0.0 记录中关于宿主加载成功的断言已由 2.0.1 的根因分析纠正，旧记录见 [docs/VERIFY-v2.md](docs/VERIFY-v2.md)，v1 见 [docs/VERIFY-v1.md](docs/VERIFY-v1.md)。
 
 1. 找到「工作区内修改」右侧的 `截图 | ▾`；tooltip / 无障碍名称分别为 `截图（当前窗口）`、`隐藏 DSH 后截图（桌面）`。
 2. 左半：点击 → 等定格 → 拖框 → 拖右下把手 / 拖框内 → `Enter` /「标注」→ 标注工具条出现 → 分别选矩形 + 红、椭圆 + 黄、画笔 + 蓝 + 粗并各画一笔。
@@ -227,7 +227,7 @@ v2.0.1 当前 **24 项通过**，覆盖：bundle / client manifest、文件存�
 - 当前窗口抓取的是 DSH **客户区内容**，不包含 Windows 原生标题栏；浏览器的 `dsh web` 只能用于当前窗口路径，隐藏窗口会提示找不到 DSH。
 - WPF 选区层的最长等待是 180 秒无操作；若你持续移动鼠标，它会被视为活动而继续等待（与「无操作」定义一致）。
 - 标注为固定像素线宽的矢量重绘；不支持文字标注、箭头、马赛克、移动/单独编辑已画标注、导出前重选裁剪区域。撤销/重做基于整张标注列表快照，极大标注数量时会占用更多内存。
-- 依赖当前 `0.3.0-rc.5` 的 `conversation.input.left`、`shell.overlay`、Connection 精确 Fetch 路由和 composer paste 入口；升级 DSH 后需重新验证。
+- 依赖 DSH 0.3.0-rc.5–0.4.x 的 `conversation.input.left`、`shell.overlay`、Connection 精确 Fetch 路由和 composer paste 入口（已在 `0.4.0-rc.1` 复核）；升级到 `0.5.x` 前需重新验证。
 - `helper.ps1` 通过子进程 `-ExecutionPolicy Bypass` 加载脚本，不更改系统/用户执行策略，不需要管理员权限。
 - 其他截图插件可能同时存在；本插件不读取或修改它们，多个插件若都绑全局快捷键则可能相互影响。
 - 图片存储遵循 DSH 原生附件系统（规范化保存到 `DSH_HOME`），插件本身不负责清除 DSH 附件库。

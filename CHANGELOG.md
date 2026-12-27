@@ -1,5 +1,12 @@
 # 更新记录
 
+## 2.0.2 — DSH 0.4 兼容
+
+- 将 `engines.dsh` 从 `^0.3.0-rc.5` 放宽为 `>=0.3.0-rc.5 <0.5.0`，解除 DSH 0.4.0-rc.1 的 `incompatible-version` 拦截；仍支持 0.3.0-rc.5 起至 0.4.x。DSH 的兼容检查使用 semver `includePrerelease: true`，该范围在 0.4.0-rc.1 上可正确匹配。
+- 只读兼容核对（0.3.0-rc.5 → 0.4.0-rc.1）：`conversation.input.left`、`shell.overlay` 仍可用，`connection.fetch.register` / `webServer` 路由接口、`dsh.client.inject` 两个客户端包名均保留；Cordis 4.2.x → 4.3.0 的升级条目未触及本插件的 `inject = ['connection']`、`ctx.effect`、slot 或 locale 用法。业务代码无需改动，仅更新宿主日志版本常量。
+- 在本机 DSH 0.4.0-rc.1 / desktop profile 上安装 2.0.2 后实测：宿主日志 `version 2.0.2` 与 `server warm` 正常；左半框选 `936 × 368` → Enter 标注 → Enter 后草稿出现 `screenshot-20261227-175127.png`；右半隐藏 DSH、WPF 框选 `900 × 520` → Enter 恢复 → 标注 → 草稿出现 `screenshot-20261227-175453.png`；左半选区按 Esc 关闭覆盖层且无附件（两个测试附件均已移除）。
+- 自动检查仍为 24 项通过；兼容与实测记录见 `docs/VERIFY-v2.0.2.md`。
+
 ## 2.0.1 — 宿主加载与可诊断性修复
 
 - **根因修复**：2.0.0 的宿主 `apply` 只调用一次 `ctx.get('connection')`，拿不到就静默 `return`，又没有声明对 `connection` 的依赖；重装/重载时 Cordis 还没把该服务标为 active，于是路由永不注册，客户端按钮却仍在。2.0.1 导出 `inject = ['connection']`，由 Cordis 等服务就绪后再注册 `/api/screenshot-ask/capture`。
